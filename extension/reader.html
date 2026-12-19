@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="JunTroy">
+  <title>飞书文档抽取</title>
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+          <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+          <path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+        </svg>
+      </span>
+      <span class="brand-name">飞书文档抽取</span>
+    </div>
+    <button id="historyToggle" class="quiet-button" type="button" aria-expanded="false" aria-controls="historyPanel" title="最近提取">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>
+      </svg>
+      <span>最近</span>
+      <span id="historyCount" class="count-chip" hidden>0</span>
+    </button>
+  </header>
+
+  <main class="shell">
+    <section class="source-bar" aria-label="文档来源">
+      <form id="urlForm" class="url-form" novalidate>
+        <label class="sr-only" for="urlInput">飞书文档链接</label>
+        <div class="input-shell">
+          <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+          <input id="urlInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴飞书文档链接…" aria-describedby="urlHint">
+          <button id="clearInputBtn" class="field-clear" type="button" aria-label="清空链接" title="清空" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+            </svg>
+          </button>
+        </div>
+        <button id="extractBtn" class="primary-button" type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/>
+          </svg>
+          <span id="extractBtnLabel">提取</span>
+        </button>
+      </form>
+      <p id="urlHint" class="url-hint" hidden></p>
+      <div class="source-actions">
+        <button id="currentBtn" class="text-button" type="button" title="提取当前标签页中的飞书文档">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 10 2 2 4-4"/><rect width="20" height="14" x="2" y="3" rx="2"/>
+            <path d="M12 17v4"/><path d="M8 21h8"/>
+          </svg>
+          <span>提取当前页</span>
+        </button>
+        <span class="privacy-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          仅在本机处理
+        </span>
+      </div>
+      <div id="historyPanel" class="history-panel" hidden>
+        <div class="history-head">
+          <span>最近提取</span>
+          <button id="clearHistoryBtn" class="link-button" type="button">清空</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </section>
+
+    <section id="progressPanel" class="progress-panel" aria-live="polite" hidden>
+      <div class="progress-head">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="progressText">正在打开文档…</span>
+        <span id="progressPercent" class="progress-percent"></span>
+      </div>
+      <div class="progress-track" aria-hidden="true"><div id="progressBar" class="progress-bar"></div></div>
+    </section>
+
+    <section id="errorPanel" class="error-panel" role="alert" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>
+      </svg>
+      <div class="error-copy">
+        <strong id="errorTitle">提取失败</strong>
+        <p id="errorMessage"></p>
+      </div>
+      <button id="dismissErrorBtn" class="icon-button" type="button" aria-label="关闭提示" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+        </svg>
+      </button>
+    </section>
+
+    <section id="emptyPanel" class="empty-panel">
+      <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+        <path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+      </svg>
+      <h2>粘贴链接，提取正文</h2>
+      <p>支持飞书文档与知识库链接。</p>
+    </section>
+
+    <section id="workspace" class="workspace" hidden>
+      <div class="doc-head">
+        <div class="doc-heading">
+          <div class="doc-source-row">
+            <span class="source-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+              </svg>
+              <span id="sourceLabel">页面正文</span>
+            </span>
+            <span id="docTime" class="doc-time"></span>
+          </div>
+          <h1 id="docTitle" class="doc-title"></h1>
+          <p id="docStats" class="doc-stats"></p>
+        </div>
+        <button id="openSourceBtn" class="icon-button" type="button" aria-label="打开原文档" title="打开原文档">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h6v6"/><path d="M10 14 21 3"/>
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="workspace-toolbar">
+        <div class="segmented" role="tablist" aria-label="内容视图">
+          <button class="segment active" type="button" role="tab" aria-selected="true" data-view="reading">阅读</button>
+          <button class="segment" type="button" role="tab" aria-selected="false" data-view="markdown">Markdown</button>
+          <button class="segment" type="button" role="tab" aria-selected="false" data-view="plain">纯文本</button>
+        </div>
+        <div class="doc-actions">
+          <button id="copyMdBtn" class="copy-button" type="button" title="复制 Markdown">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="14" height="14" x="8" y="8" rx="2"/>
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+            </svg>
+            <span class="wide-label">复制 Markdown</span>
+            <span class="narrow-label">复制</span>
+          </button>
+          <button id="copyTextBtn" class="icon-button" type="button" aria-label="复制纯文本" title="复制纯文本">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="8" height="4" x="8" y="2" rx="1"/>
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+              <path d="M9 12h6"/><path d="M9 16h6"/>
+            </svg>
+          </button>
+          <button id="downloadBtn" class="icon-button" type="button" aria-label="下载 Markdown" title="下载 Markdown">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="search-row">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <label class="sr-only" for="searchInput">在正文中查找</label>
+          <input id="searchInput" type="search" placeholder="查找正文内容…" autocomplete="off" spellcheck="false">
+          <span id="matchCount" class="match-count" aria-live="polite"></span>
+          <button id="clearSearchBtn" class="field-clear" type="button" aria-label="清空查找" title="清空" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+            </svg>
+          </button>
+        </div>
+        <div class="search-nav">
+          <button id="prevMatchBtn" class="icon-button" type="button" aria-label="上一个匹配项" title="上一个 (Shift+Enter)" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m18 15-6-6-6 6"/>
+            </svg>
+          </button>
+          <button id="nextMatchBtn" class="icon-button" type="button" aria-label="下一个匹配项" title="下一个 (Enter)" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="preview" class="preview" tabindex="0"></div>
+    </section>
+  </main>
+
+  <footer class="author-footer" aria-label="作者信息">
+    <span>作者：<strong>JunTroy</strong></span>
+    <span aria-hidden="true">·</span>
+    <a href="https://www.junnote.cn" target="_blank" rel="noopener noreferrer">了解我：www.junnote.cn</a>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="core.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>

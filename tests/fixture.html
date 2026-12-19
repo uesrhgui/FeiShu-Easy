@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>​⁡系统架构设计 - 飞书云文档</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; font-family: sans-serif; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    .topbar { height: 54px; flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid #ddd; }
+    .layout { display: flex; flex: 1; min-height: 0; }
+    aside { width: 260px; flex: 0 0 auto; padding: 20px; border-right: 1px solid #ddd; overflow: auto; }
+    main { flex: 1; min-width: 0; padding: 24px; }
+    #editor-scroll { position: relative; width: 100%; height: 420px; overflow-y: auto; border: 1px solid #ddd; background: #fff; }
+    #spacer { position: relative; width: 100%; }
+    .docx-block { position: absolute; left: 28px; right: 28px; padding: 10px 14px; font-size: 16px; line-height: 1.6; overflow: hidden; }
+    .docx-block[data-block-type="heading1"] { font-size: 28px; font-weight: 700; }
+    .docx-block[data-block-type="heading2"] { font-size: 22px; font-weight: 700; }
+    .docx-block[data-block-type="code"] { font-family: monospace; background: #eef1ef; white-space: pre-wrap; }
+    .docx-block[data-block-type="quote"] { border-left: 3px solid #888; background: #f5f5f4; }
+    .docx-block[data-block-type="table"] table { width: 100%; border-collapse: collapse; }
+    .docx-block[data-block-type="table"] th, .docx-block[data-block-type="table"] td { border: 1px solid #ccc; padding: 4px 8px; }
+  </style>
+</head>
+<body>
+  <header class="topbar" role="toolbar">
+    <button>分享</button><button>评论</button><span>编辑</span>
+  </header>
+  <div class="layout">
+    <aside>
+      <p data-block-type="heading2" data-block-id="outline-1">目录</p>
+      <p data-block-type="text" data-block-id="outline-2">系统架构设计</p>
+      <p data-block-type="text" data-block-id="outline-3">核心流程</p>
+    </aside>
+    <main>
+      <div id="editor-scroll">
+        <div id="spacer"></div>
+      </div>
+    </main>
+  </div>
+  <script src="../extension/core.js"></script>
+  <script src="../extension/extractor.js"></script>
+  <script>
+    const specs = [
+      { type: 'heading1', text: '系统架构设计', height: 66 },
+      { type: 'text', html: '本文说明如何将 <strong>HTN</strong> 与 <a href="https://example.com/goap">GOAP</a> 结合，提升 NPC 的可解释性。', height: 82 },
+      { type: 'heading2', text: '核心流程', height: 58 },
+      { type: 'bullet', text: '收集当前目标与可用资源。', depth: 0, height: 56 },
+      { type: 'bullet', text: '评估候选任务的成功率。', depth: 1, height: 56 },
+      { type: 'ordered', text: '规划任务树', index: 1, height: 56 },
+      { type: 'ordered', text: '执行原子动作', index: 2, height: 56 },
+      { type: 'todo', text: '补充行为树中断条件', checked: true, height: 56 },
+      { type: 'quote', text: '规划器负责候选行动，行为树负责最终执行。', height: 72 },
+      { type: 'code', language: 'typescript', text: 'const plan = planner.solve(rootTask, worldState);\nif (!plan.ok) fallbackToUtilityAI(npc);', height: 110 },
+      { type: 'table', rows: [['模块', '职责', '刷新频率'], ['HTN Planner', '任务分解与回退', '事件驱动'], ['Blackboard', '共享世界状态', '每帧']], height: 150 },
+      { type: 'heading2', text: '边界情况', height: 58 },
+    ];
+    for (let i = 1; i <= 24; i += 1) {
+      specs.push({
+        type: 'text',
+        text: `第 ${String(i).padStart(2, '0')} 段：Recorded paragraph ${i} verifies virtual scrolling and stable ordering.`,
+        height: 64,
+      });
+    }
+    specs.push({ type: 'heading2', text: '落地建议', height: 58 });
+    specs.push({ type: 'text', text: '先接入 Blackboard，再通过录制回放验证复杂场景。', height: 70 });
+
+    let offset = 12;
+    specs.forEach((spec, index) => {
+      spec.id = `block-${String(index + 1).padStart(3, '0')}`;
+      spec.top = offset;
+      offset += spec.height + 8;
+    });
+    const totalHeight = offset + 20;
+    const scroller = document.getElementById('editor-scroll');
+    const spacer = document.getElementById('spacer');
+    spacer.style.height = `${totalHeight}px`;
+
+    function renderWindow() {
+      const top = scroller.scrollTop - 180;
+      const bottom = scroller.scrollTop + scroller.clientHeight + 180;
+      spacer.replaceChildren();
+      const fragment = document.createDocumentFragment();
+      for (const spec of specs) {
+        if (spec.top + spec.height < top || spec.top > bottom) continue;
+        const block = document.createElement('div');
+        block.className = 'docx-block';
+        block.dataset.blockId = spec.id;
+        block.dataset.blockType = spec.type;
+        block.style.top = `${spec.top}px`;
+        block.style.height = `${spec.height}px`;
+        if (spec.depth) block.dataset.indent = String(spec.depth);
+        if (spec.language) block.dataset.language = spec.language;
+        if (spec.type === 'code') block.textContent = spec.text;
+        else if (spec.type === 'table') {
+          const table = document.createElement('table');
+          spec.rows.forEach((row, rowIndex) => {
+            const tr = document.createElement('tr');
+            row.forEach((cell) => {
+              const cellEl = document.createElement(rowIndex === 0 ? 'th' : 'td');
+              cellEl.textContent = cell;
+              tr.append(cellEl);
+            });
+            table.append(tr);
+          });
+          block.append(table);
+        } else if (spec.html) block.innerHTML = spec.html;
+        else if (spec.type === 'todo') {
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.checked = Boolean(spec.checked);
+          block.append(input, document.createTextNode(` ${spec.text}`));
+        } else {
+          block.textContent = spec.text;
+        }
+        fragment.append(block);
+      }
+      spacer.append(fragment);
+    }
+
+    let scheduled = false;
+    scroller.addEventListener('scroll', () => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        renderWindow();
+      });
+    });
+    renderWindow();
+  </script>
+</body>
+</html>
